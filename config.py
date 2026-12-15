@@ -19,6 +19,8 @@ CUSTOM_HOSTNAME = "Pico-Weather"
 UPLOAD_RETRY_SECONDS = 30
 MAX_UPLOADS_PER_MIN = 10
 
+## NTP - Minimum sync interval is 60 seconds to avoid NTP server blacklisting
+NTP_HOST = "uk.pool.ntp.org"
 NTP_SYNC_INTERVAL_SECONDS = 86400
 
 I2C_PINS = {"sda": 0, "scl": 1}
