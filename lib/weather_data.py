@@ -2,7 +2,7 @@ from lib.ulogging import uLogger
 from asyncio import Event, sleep, create_task
 from json import dumps, loads
 from time import time, gmtime
-from config import UPLOAD_RETRY_SECONDS, MAX_UPLOADS_PER_MIN, DESTINATIONS
+from config import UPLOAD_RETRY_SECONDS, MAX_UPLOADS_PER_MIN, DESTINATIONS, CACHE_MAX_ENTRIES
 from lib.destinations.influxdb import InfluxDB
 from lib.destinations.example import ExampleDestination
 from lib.utils import check_and_create_folder, check_and_create_file
@@ -21,14 +21,12 @@ class WeatherData:
         self.upload_retry_seconds = 60
         self.upload_retry_seconds = UPLOAD_RETRY_SECONDS
         self.max_upload_per_min = MAX_UPLOADS_PER_MIN
-        self.InfluxDB = InfluxDB()
-        self.Example = ExampleDestination()
+        self.cache_max_entries = CACHE_MAX_ENTRIES
+        self.destinations = self.configure_destinations(DESTINATIONS)
         self.failed_readings = []
         self.UPLOAD_SUCCESS = 0
         self.UPLOAD_FAILED = 1
         self.init_file_structure()
-
-        # self.configure_destinations(DESTINATIONS)
 
     def init_file_structure(self) -> None:
         check_and_create_folder(self.log, "/", "data")
@@ -42,23 +40,18 @@ class WeatherData:
         create_task(self.async_data_watcher())
         create_task(self.async_cached_data_manager())
     
-    # def configure_destinations(self, destinations: list) -> None:
-    #     self.destinations = []
-    #     self.destination_objects = []
-        
-    #     for destination in destinations:
-    #         try:
-    #             destination_class = globals().get(destination)
-                
-    #             if destination_class is None:
-    #                 raise ValueError(f"Destination class '{destination}' not found.")
-                
-    #             destination = destination_class()
-    #             self.destination_objects.append(destination)
-    #         except Exception as e:
-    #             print(f"An error occurred while confguring destination '{destination}': {e}")
-    #             raise
-    
+    def configure_destinations(self, names: list) -> dict:
+        """
+        Instantiate only the destinations listed in config.
+        """
+        classes = {"InfluxDB": InfluxDB, "Example": ExampleDestination}
+        destinations = {}
+        for name in names:
+            if name not in classes:
+                raise ValueError(f"Unknown destination '{name}' in DESTINATIONS")
+            destinations[name] = classes[name]()
+        return destinations
+
     async def async_data_watcher(self) -> None:
         """
         Watch for new data and upload not more frequently than max_upload_per_min.
@@ -91,6 +84,22 @@ class WeatherData:
                 cache.write(dumps(entry) + "\n")
         self.log.info("Data written to file")
 
+    def trim_cache(self) -> str:
+        """
+        Drop the oldest cache entries beyond cache_max_entries and return the cache contents.
+        """
+        with open(self.cache_file, "r") as cache:
+            lines = cache.readlines()
+
+        if len(lines) > self.cache_max_entries:
+            self.log.error(f"Cache over {self.cache_max_entries} entries, dropping the oldest {len(lines) - self.cache_max_entries}")
+            lines = lines[-self.cache_max_entries:]
+            with open(self.cache_file, "w") as cache:
+                for line in lines:
+                    cache.write(line)
+
+        return "".join(lines)
+
     async def async_cached_data_manager(self) -> None:
         """
         Look for cached data and regularly retry upload.
@@ -98,8 +107,7 @@ class WeatherData:
         """
         while True:
             self.log.info("Checking for cached data")
-            with open(self.cache_file, "r") as cache:
-                cache_data = cache.read()
+            cache_data = self.trim_cache()
 
             if len(cache_data) > 0:
                 try:
@@ -109,9 +117,14 @@ class WeatherData:
                         if line == "":
                             continue
                         try:
-                            data.append(loads(line))
+                            payload = loads(line)
                         except ValueError:
                             self.log.error(f"Discarding invalid cache line: {line}")
+                            continue
+                        if payload["destination"] in self.destinations:
+                            data.append(payload)
+                        else:
+                            self.log.error(f"Discarding cached payload for unconfigured destination: {payload}")
                     self.log.info(f"cached data: {data}")
                     failed_readings = await self.async_upload_payloads(data)
 
@@ -162,7 +175,7 @@ class WeatherData:
         try:
             self.log.info(f"Uploading data: {data} to: {destination}")
             
-            destination_object = getattr(self, destination, None)
+            destination_object = self.destinations.get(destination)
             if destination_object is None:
                 raise ValueError(f"Destination object '{destination}' not found.")
 

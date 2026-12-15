@@ -18,6 +18,8 @@ CUSTOM_HOSTNAME = "Pico-Weather"
 # Upload frequency management
 UPLOAD_RETRY_SECONDS = 30
 MAX_UPLOADS_PER_MIN = 10
+# Max readings kept in the upload retry cache, oldest dropped first. Each entry is ~200 bytes and replays load the whole cache into RAM
+CACHE_MAX_ENTRIES = 300
 
 ## NTP - Minimum sync interval is 60 seconds to avoid NTP server blacklisting
 NTP_HOST = "uk.pool.ntp.org"
