@@ -1,5 +1,6 @@
 from lib.ulogging import uLogger
 from asyncio import Event, sleep, create_task
+from json import dumps, loads
 from time import time, gmtime
 from config import UPLOAD_RETRY_SECONDS, MAX_UPLOADS_PER_MIN, DESTINATIONS
 from lib.destinations.influxdb import InfluxDB
@@ -88,7 +89,7 @@ class WeatherData:
         self.log.info(f"Writing data to file: {data}")
         with open(self.cache_file, "a") as cache:
             for entry in data:
-                cache.write(str(entry) + "\n")
+                cache.write(dumps(entry) + "\n")
         self.log.info("Data written to file")
 
     async def async_cached_data_manager(self) -> None:
@@ -106,19 +107,25 @@ class WeatherData:
                     self.log.info("Found cached data, retrying upload")
                     data = []
                     for line in cache_data.split("\n"):
-                        self.log.info(f"Reading line from file: {line}")
-                        if line != "":
-                            data.append(line)
+                        if line == "":
+                            continue
+                        try:
+                            data.append(loads(line))
+                        except ValueError:
+                            self.log.error(f"Discarding invalid cache line: {line}")
                     self.log.info(f"cached data: {data}")
                     failed_readings = await self.async_upload_payloads(data)
 
-                    if len(failed_readings) == len(data):
+                    if data and len(failed_readings) == len(data):
                         self.log.error("All cached data failed to upload")
                     else:
                         with open(self.cache_file, "w") as cache:
                             for reading in failed_readings:
-                                cache.write(reading + "\n")
-                        self.log.error(f"Some data failed to upload and has been re-cached: {failed_readings}")
+                                cache.write(dumps(reading) + "\n")
+                        if failed_readings:
+                            self.log.error(f"Some data failed to upload and has been re-cached: {failed_readings}")
+                        else:
+                            self.log.info("All cached data uploaded")
                 
                 except Exception as e:
                     self.log.error(f"Failed to upload cached data: {e}")
