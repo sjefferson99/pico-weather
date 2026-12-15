@@ -30,4 +30,4 @@ I also wanted something slightly different in that I was willing to power the un
 
 ## Development
 ### Firmware
-Pico W code built against firmware: [Pimoroni v1.23.0 - pico-w](https://github.com/pimoroni/pimoroni-pico/releases/tag/v1.23.0-1)
+Runs on standard MicroPython firmware for the Pico W or Pico 2 W: [MicroPython downloads](https://micropython.org/download/)
