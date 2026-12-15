@@ -1,6 +1,6 @@
-from breakout_bme280 import BreakoutBME280
-from pimoroni_i2c import PimoroniI2C
-from config import I2C_PINS, HEIGHT_ABOVE_SEA_LEVEL_M
+from machine import I2C, Pin
+from lib.drivers.bme280 import BME280Driver
+from config import I2C_ID, I2C_PINS, BME280_ADDRESS, HEIGHT_ABOVE_SEA_LEVEL_M
 from lib.ulogging import uLogger
 from lib.weather_data import WeatherData
 from asyncio import sleep
@@ -14,16 +14,15 @@ class BME280:
         """
         self.logger = uLogger("BME280")
         self.logger.info("Init BME280")
-        self.i2c = PimoroniI2C(**I2C_PINS)
-        self.bme = BreakoutBME280(self.i2c)
-        self.get_readings() # Clear incorrect first value after startup
+        self.i2c = I2C(I2C_ID, sda=Pin(I2C_PINS["sda"]), scl=Pin(I2C_PINS["scl"]))
+        self.sensor = BME280Driver(self.i2c, BME280_ADDRESS)
 
-    def get_readings(self) -> dict:
+    async def async_get_readings(self) -> dict:
         """
         Return a set of readings from the BME280 chip in a dictionary.
         {"temperature": float degrees c,"pressure": float mbar, "humidity": int %}
         """
-        temperature, pressure, humidity = self.bme.read()
+        temperature, pressure, humidity = await self.sensor.async_read()
         readings = {}
         readings["temperature"] = round(temperature, 2)
         readings["pressure"] = round(pressure / 100, 2)
@@ -39,7 +38,7 @@ class BME280:
         """
         while True:
             try:
-                readings = self.get_readings()
+                readings = await self.async_get_readings()
                 readings["sea_level_pressure"] = get_sea_level_pressure(readings["pressure"], readings["temperature"], HEIGHT_ABOVE_SEA_LEVEL_M)
                 weather_data.add_readings(readings)
             except Exception as e:

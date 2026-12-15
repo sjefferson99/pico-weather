@@ -23,6 +23,8 @@ MAX_UPLOADS_PER_MIN = 10
 NTP_HOST = "uk.pool.ntp.org"
 NTP_SYNC_INTERVAL_SECONDS = 86400
 
+## I2C - GP0/GP1 are on I2C bus 0
+I2C_ID = 0
 I2C_PINS = {"sda": 0, "scl": 1}
 
 # Influxdb settings
@@ -39,7 +41,8 @@ WUNDERGROUND_STATION_KEY = None
 # Height in metres above sea level for atmospheric pressure compensation
 HEIGHT_ABOVE_SEA_LEVEL_M = 0
 
-# BME280
+# BME280 - I2C address is 0x76 or 0x77 depending on the breakout's address jumper
+BME280_ADDRESS = 0x76
 BME280_POLL_FREQUENCY = 60
 
 # Destination selection: Add one or more of the following to the list: "InfluxDB", "Example"
