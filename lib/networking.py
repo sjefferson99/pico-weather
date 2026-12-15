@@ -329,7 +329,7 @@ class WirelessNetwork:
                 else:
                     self.log.info("Network access check already in progress")
 
-            if self.check_ntp_sync_needed():
+            elif self.check_ntp_sync_needed():
                 if not self.ntp_sync_in_progress:
                     self.log.info("Scheduling NTP sync from network monitor")
                     create_task(self.async_sync_rtc_from_ntp())
