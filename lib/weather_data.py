@@ -3,6 +3,7 @@ from asyncio import Event, sleep, create_task
 from json import dumps, loads
 from time import time, gmtime
 from config import UPLOAD_RETRY_SECONDS, MAX_UPLOADS_PER_MIN, DESTINATIONS, CACHE_MAX_ENTRIES
+from lib.destinations.destination import Destination
 from lib.destinations.influxdb import InfluxDB
 from lib.destinations.example import ExampleDestination
 from lib.utils import check_and_create_folder, check_and_create_file
@@ -18,14 +19,10 @@ class WeatherData:
         self.data_ready = Event()
         self.cache_path = "/data/"
         self.cache_file = self.cache_path + "weather_data_cache.txt"
-        self.upload_retry_seconds = 60
         self.upload_retry_seconds = UPLOAD_RETRY_SECONDS
         self.max_upload_per_min = MAX_UPLOADS_PER_MIN
         self.cache_max_entries = CACHE_MAX_ENTRIES
         self.destinations = self.configure_destinations(DESTINATIONS)
-        self.failed_readings = []
-        self.UPLOAD_SUCCESS = 0
-        self.UPLOAD_FAILED = 1
         self.init_file_structure()
 
     def init_file_structure(self) -> None:
@@ -171,7 +168,7 @@ class WeatherData:
         for payload in dataset:
             self.log.info(f"Uploading payload: {payload["data"]} to {payload["destination"]}")
             result = await self.async_upload_payload(payload["data"], payload["destination"])
-            if result == self.UPLOAD_FAILED:
+            if result == Destination.UPLOAD_FAILED:
                 self.log.error(f"Failed to upload payload: {payload}")
                 failed_uploads.append(payload)
             else:
@@ -197,7 +194,7 @@ class WeatherData:
 
         except Exception as e:
             self.log.error(f"Failed to upload payload: {e}")
-            return self.UPLOAD_FAILED
+            return Destination.UPLOAD_FAILED
     
     def add_readings(self, data: dict) -> None:
         """
