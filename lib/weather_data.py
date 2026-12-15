@@ -68,17 +68,16 @@ class WeatherData:
             await self.data_ready.wait()
             self.log.info("Data ready to upload")
             self.data_ready.clear()
+            payloads = self.weather_data_payloads
+            self.weather_data_payloads = []
             try:
-                failed_readings = await self.async_upload_payloads(self.weather_data_payloads)
+                failed_readings = await self.async_upload_payloads(payloads)
                 if len(failed_readings) > 0:
                     self.write_data_to_file(failed_readings)
             
             except Exception as e:
                 self.log.error(f"Failed to upload data: {e}")
-                self.write_data_to_file(self.weather_data_payloads)
-            
-            finally:
-                self.weather_data_payloads = []
+                self.write_data_to_file(payloads)
             
             await sleep(60 / self.max_upload_per_min)
     
@@ -119,9 +118,12 @@ class WeatherData:
                     if data and len(failed_readings) == len(data):
                         self.log.error("All cached data failed to upload")
                     else:
+                        with open(self.cache_file, "r") as cache:
+                            appended = cache.read()[len(cache_data):]
                         with open(self.cache_file, "w") as cache:
                             for reading in failed_readings:
                                 cache.write(dumps(reading) + "\n")
+                            cache.write(appended)
                         if failed_readings:
                             self.log.error(f"Some data failed to upload and has been re-cached: {failed_readings}")
                         else:
