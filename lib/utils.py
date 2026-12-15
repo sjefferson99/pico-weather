@@ -2,7 +2,44 @@ from time import sleep
 from machine import Pin
 import uasyncio
 from lib.ulogging import uLogger
-from os import stat, statvfs
+from os import listdir, mkdir
+
+def check_and_create_folder(logger: uLogger, path: str, folder: str) -> bool:
+    """
+    Check if folder exists under path, creating it if not. path may or
+    may not have a trailing slash.
+    """
+    logger.info(f"Checking for {folder} in {path}")
+    try:
+        if folder not in listdir(path[0:-1] if path.endswith("/") else path):
+            logger.info(f"{folder} does not exist in {path} - creating")
+            mkdir(path + folder)
+            logger.info(f"{path + folder} folder created")
+        else:
+            logger.info(f"{folder} exists in {path}")
+        return True
+    except Exception as e:
+        logger.error(f"Failed to check for {folder} in {path}: {e}")
+        return False
+
+def check_and_create_file(logger: uLogger, path: str, file: str) -> bool:
+    """
+    Check if file exists in path, creating it empty if not. path must have a
+    trailing slash.
+    """
+    logger.info(f"Checking for {file} in {path}")
+    try:
+        if file not in listdir(path):
+            logger.info(f"{file} does not exist in {path} - creating")
+            with open(path + file, "w") as f:
+                f.write("")
+            logger.info(f"{file} created in {path}")
+        else:
+            logger.info(f"{file} exists in {path}")
+        return True
+    except Exception as e:
+        logger.error(f"Failed to check for {file} in {path}: {e}")
+        return False
 
 class StatusLED:
     """

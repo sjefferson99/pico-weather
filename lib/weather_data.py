@@ -4,6 +4,7 @@ from time import time, gmtime
 from config import UPLOAD_RETRY_SECONDS, MAX_UPLOADS_PER_MIN, DESTINATIONS
 from lib.destinations.influxdb import InfluxDB
 from lib.destinations.example import ExampleDestination
+from lib.utils import check_and_create_folder, check_and_create_file
 
 class WeatherData:
     """
@@ -14,7 +15,8 @@ class WeatherData:
         self.log = uLogger("WeatherData")
         self.log.info("Init Weather Data")
         self.data_ready = Event()
-        self.cache_file = "weather_data_cache.txt"
+        self.cache_path = "/data/"
+        self.cache_file = self.cache_path + "weather_data_cache.txt"
         self.upload_retry_seconds = 60
         self.upload_retry_seconds = UPLOAD_RETRY_SECONDS
         self.max_upload_per_min = MAX_UPLOADS_PER_MIN
@@ -23,8 +25,13 @@ class WeatherData:
         self.failed_readings = []
         self.UPLOAD_SUCCESS = 0
         self.UPLOAD_FAILED = 1
+        self.init_file_structure()
 
         # self.configure_destinations(DESTINATIONS)
+
+    def init_file_structure(self) -> None:
+        check_and_create_folder(self.log, "/", "data")
+        check_and_create_file(self.log, self.cache_path, "weather_data_cache.txt")
 
     def startup(self) -> None:
         """
