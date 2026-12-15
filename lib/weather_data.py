@@ -65,15 +65,28 @@ class WeatherData:
             self.weather_data_payloads = []
             try:
                 failed_readings = await self.async_upload_payloads(payloads)
-                if len(failed_readings) > 0:
-                    self.write_data_to_file(failed_readings)
+                self.cache_failed_payloads(failed_readings)
             
             except Exception as e:
                 self.log.error(f"Failed to upload data: {e}")
-                self.write_data_to_file(payloads)
+                self.cache_failed_payloads(payloads)
             
             await sleep(60 / self.max_upload_per_min)
     
+    def cache_failed_payloads(self, payloads: list) -> None:
+        """
+        Cache failed payloads for destinations that replay them, drop the rest.
+        """
+        to_cache = []
+        for payload in payloads:
+            destination = self.destinations.get(payload["destination"])
+            if destination is not None and destination.cache_on_failure:
+                to_cache.append(payload)
+            else:
+                self.log.warn(f"Not caching failed payload: {payload}")
+        if len(to_cache) > 0:
+            self.write_data_to_file(to_cache)
+
     def write_data_to_file(self, data: list) -> None:
         """
         Append passed in data to cache file.

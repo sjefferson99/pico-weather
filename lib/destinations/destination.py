@@ -5,9 +5,10 @@ class Destination():
     """
     Base destination class for uploading data.
     """
-    def __init__(self, name: str) -> None:
+    def __init__(self, name: str, cache_on_failure: bool = True) -> None:
         self.log = uLogger(name)
         self.name = name
+        self.cache_on_failure = cache_on_failure
         self.log.info(name)
         self.UPLOAD_SUCCESS = 0
         self.UPLOAD_FAILED = 1
