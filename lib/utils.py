@@ -1,6 +1,6 @@
 from time import sleep
 from machine import Pin
-import uasyncio
+import asyncio
 from lib.ulogging import uLogger
 from os import listdir, mkdir
 
@@ -71,9 +71,9 @@ class StatusLED:
         self.off()
         sleep_duration = (1 / hz) / 2
         for unused in range(count):
-            await uasyncio.sleep(sleep_duration)
+            await asyncio.sleep(sleep_duration)
             self.on()
-            await uasyncio.sleep(sleep_duration)
+            await asyncio.sleep(sleep_duration)
             self.off()
     
     async def async_constant_flash(self, hz: float) -> None:
@@ -84,9 +84,9 @@ class StatusLED:
         self.off()
         sleep_duration = (1 / hz) / 2
         while True:
-            await uasyncio.sleep(sleep_duration)
+            await asyncio.sleep(sleep_duration)
             self.on()
-            await uasyncio.sleep(sleep_duration)
+            await asyncio.sleep(sleep_duration)
             self.off()
     
     def flash(self, count: int, hz: float) -> None:
