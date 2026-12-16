@@ -77,7 +77,7 @@ async def request_raw(method, url, headers=None, data: str = ""):
     )
     try:
         await writer.awrite(query.encode("latin-1"))
-    except Exception:
+    except BaseException:
         await writer.aclose()  # type: ignore[attr-defined]
         raise
     return reader
@@ -103,7 +103,7 @@ async def request(method, url, headers=None, data: str = ""):
                         chunked = True
                 elif line.startswith(b"Location:"):
                     url = line.rstrip().split(None, 1)[1].decode("latin-1")
-        except Exception:
+        except BaseException:
             await reader.aclose()  # type: ignore[attr-defined]
             raise
 

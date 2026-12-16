@@ -1,7 +1,9 @@
+import asyncio
 import lib.uaiohttpclient as httpclient
 from json import loads
 import gc
 from lib.ulogging import uLogger
+from config import HTTP_TIMEOUT_SECONDS
 
 class AsyncRequest:
     def __init__(self) -> None:
@@ -10,8 +12,16 @@ class AsyncRequest:
     async def async_make_request(self, method: str, headers: dict, url: str, data: str = "") -> dict:
         """
         Internal method for making an async request, provide the method, headers, full URL and body data.
-        Returns the response data as a dict, throws an exception if the return status code is not 200 or 204.
+        Returns the response data as a dict, throws an exception if the return status code is not 200 or 204
+        or the request takes longer than HTTP_TIMEOUT_SECONDS.
         """
+        try:
+            return await asyncio.wait_for(self._request(method, headers, url, data), HTTP_TIMEOUT_SECONDS)
+        except asyncio.TimeoutError:
+            self.log.error(f"HTTP request timed out after {HTTP_TIMEOUT_SECONDS}s: {url}")
+            raise
+
+    async def _request(self, method: str, headers: dict, url: str, data: str) -> dict:
         gc.collect()
 
         self.log.info(f"Calling URL: {url}, with method: {method}")
