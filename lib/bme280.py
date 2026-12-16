@@ -39,7 +39,7 @@ class BME280:
         while True:
             try:
                 readings = await self.async_get_readings()
-                readings["sea_level_pressure"] = get_sea_level_pressure(readings["pressure"], readings["temperature"], HEIGHT_ABOVE_SEA_LEVEL_M)
+                readings["sea_level_pressure"] = round(get_sea_level_pressure(readings["pressure"], readings["temperature"], HEIGHT_ABOVE_SEA_LEVEL_M), 2)
                 weather_data.add_readings(readings)
             except Exception as e:
                 self.logger.error(f"Failed to add reading to weather data: {e}")
