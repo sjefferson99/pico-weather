@@ -48,16 +48,15 @@ class AsyncRequest:
             self.log.info(f"Request: {request}")
             response = await request.read()
             self.log.info(f"Response data: {response}")
-            data = {}
-            if response:
-                data = loads(response)
-                self.log.info(f"Data: {data}")
-            
-            if request.status == 200 or request.status == 204:
-                self.log.info("Request processed sucessfully by server")
-                return data
-            else:
+            if request.status != 200 and request.status != 204:
                 raise ValueError(f"HTTP status code was not 200 or 204. Status code: {request.status}, HTTP response: {response}")
+
+            self.log.info("Request processed sucessfully by server")
+            result = {}
+            if response:
+                result = loads(response)
+                self.log.info(f"Data: {result}")
+            return result
         except Exception as e:
             self.log.error(f"Failed to make HTTP request successfully: {url}. Exception: {e}")
             raise
