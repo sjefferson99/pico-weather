@@ -85,9 +85,9 @@ async def request_raw(method, url, headers=None, data: str = ""):
 
 async def request(method, url, headers=None, data: str = ""):
     redir_cnt = 0
-    while redir_cnt < 2:
+    while True:
         reader = await request_raw(method, url, headers, data)
-        headers = []
+        resp_headers = []
         try:
             sline = await reader.readline()
             sline = sline.split(None, 2)
@@ -97,7 +97,7 @@ async def request(method, url, headers=None, data: str = ""):
                 line = await reader.readline()
                 if not line or line == b"\r\n":
                     break
-                headers.append(line)
+                resp_headers.append(line)
                 if line.startswith(b"Transfer-Encoding:"):
                     if b"chunked" in line:
                         chunked = True
@@ -107,7 +107,7 @@ async def request(method, url, headers=None, data: str = ""):
             await reader.aclose()  # type: ignore[attr-defined]
             raise
 
-        if 301 <= status <= 303:
+        if 301 <= status <= 303 and redir_cnt < 2:
             redir_cnt += 1
             await reader.aclose()  # type: ignore[attr-defined]
             continue
@@ -118,5 +118,5 @@ async def request(method, url, headers=None, data: str = ""):
     else:
         resp = ClientResponse(reader)
     resp.status = status
-    resp.headers = headers
+    resp.headers = resp_headers
     return resp
