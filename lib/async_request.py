@@ -3,11 +3,12 @@ import lib.uaiohttpclient as httpclient
 from json import loads
 import gc
 from lib.ulogging import uLogger
-from config import HTTP_TIMEOUT_SECONDS
+from config import HTTP_TIMEOUT_SECONDS, HTTPS_CA_CERT_FILE
 
 class AsyncRequest:
     def __init__(self) -> None:
         self.log = uLogger("RestAPI")
+        self.ssl_context = None
         
     async def async_make_request(self, method: str, headers: dict, url: str, data: str = "") -> dict:
         """
@@ -21,6 +22,20 @@ class AsyncRequest:
             self.log.error(f"HTTP request timed out after {HTTP_TIMEOUT_SECONDS}s: {url}")
             raise
 
+    def get_ssl_context(self):
+        """
+        Build the SSL context for https requests once, verifying servers against HTTPS_CA_CERT_FILE.
+        """
+        if not self.ssl_context:
+            if not HTTPS_CA_CERT_FILE:
+                raise ValueError("HTTPS_CA_CERT_FILE must be set in config to make https requests")
+            import ssl
+            context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+            with open(HTTPS_CA_CERT_FILE, "rb") as f:
+                context.load_verify_locations(cadata=f.read())
+            self.ssl_context = context
+        return self.ssl_context
+
     async def _request(self, method: str, headers: dict, url: str, data: str) -> dict:
         gc.collect()
 
@@ -28,7 +43,8 @@ class AsyncRequest:
 
         request = None
         try:
-            request = await httpclient.request(method, url, headers=headers, data=data)
+            ssl_context = self.get_ssl_context() if url.startswith("https:") else None
+            request = await httpclient.request(method, url, headers=headers, data=data, ssl_context=ssl_context)
             self.log.info(f"Request: {request}")
             response = await request.read()
             self.log.info(f"Response data: {response}")

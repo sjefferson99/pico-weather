@@ -44,22 +44,28 @@ class ChunkedClientResponse(ClientResponse):
         return "<ChunkedClientResponse %d %s>" % (self.status, self.headers)
 
 
-async def request_raw(method, url, headers=None, data: str = ""):
+async def request_raw(method, url, headers=None, data: str = "", ssl_context=None):
     try:
         proto, dummy, host, path = url.split("/", 3)
     except ValueError:
         proto, dummy, host = url.split("/", 2)
         path = ""
 
+    if proto == "http:":
+        port = 80
+        ssl_context = None
+    elif proto == "https:":
+        if not ssl_context:
+            raise ValueError("An SSL context is needed for https")
+        port = 443
+    else:
+        raise ValueError("Unsupported protocol: " + proto)
+
     if ":" in host:
         host, port = host.split(":")
         port = int(port)
-    else:
-        port = 80
 
-    if proto != "http:":
-        raise ValueError("Unsupported protocol: " + proto)
-    reader, writer = await asyncio.open_connection(host, port)
+    reader, writer = await asyncio.open_connection(host, port, ssl=ssl_context)
     headers_string = ""
     if headers:
         for key, value in headers.items():
@@ -83,10 +89,10 @@ async def request_raw(method, url, headers=None, data: str = ""):
     return reader
 
 
-async def request(method, url, headers=None, data: str = ""):
+async def request(method, url, headers=None, data: str = "", ssl_context=None):
     redir_cnt = 0
     while True:
-        reader = await request_raw(method, url, headers, data)
+        reader = await request_raw(method, url, headers, data, ssl_context)
         resp_headers = []
         try:
             sline = await reader.readline()
