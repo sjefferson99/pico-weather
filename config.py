@@ -61,5 +61,9 @@ HEIGHT_ABOVE_SEA_LEVEL_M = 0
 BME280_ADDRESS = 0x76
 BME280_POLL_FREQUENCY = 60
 
+## Web server - HTTP API for Home Assistant to poll, see README
+WEB_SERVER_ENABLED = True
+WEB_SERVER_PORT = 80
+
 # Destination selection: Add one or more of the following to the list: "InfluxDB", "Example"
 DESTINATIONS = ["InfluxDB", "Example"]

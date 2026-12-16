@@ -27,10 +27,90 @@ I also wanted something slightly different in that I was willing to power the un
 - InfluxDB destination
 - Sea level pressure compensation
 - Configurable multiple destinations
+- HTTP API for Home Assistant to poll
 
 ## Development
 ### Firmware
 Runs on standard MicroPython firmware for the Pico W or Pico 2 W: [MicroPython downloads](https://micropython.org/download/)
+
+## HTTP API
+A small HTTP server on the station serves the latest readings and status as JSON, for Home Assistant or anything else on the LAN to poll. It is plain http with no authentication, so keep the station on a trusted network or VLAN. Enable it and set the port with `WEB_SERVER_ENABLED` and `WEB_SERVER_PORT` in `config.py`.
+
+The station holds only the most recent value of each reading, overwritten on every sensor poll. Nothing is queued for the client. Poll at about half the sensor interval (`BME280_POLL_FREQUENCY`) to see every reading. Use a destination such as InfluxDB for a complete history.
+
+All responses are JSON. Errors return `{"error": "<message>"}` with status `404` for an unknown path, `405` for a method other than GET and `500` for a server fault.
+
+### GET /api/readings
+The latest value of each reading. `timestamp` is when the last reading arrived, in Unix seconds (UTC), and `age_seconds` is how long ago that was.
+```
+{
+  "timestamp": 1765900000,
+  "age_seconds": 42,
+  "readings": {
+    "temperature": 7.21,
+    "humidity": 88.4,
+    "pressure": 1002.31,
+    "sea_level_pressure": 1013.9
+  }
+}
+```
+| Reading | Unit |
+|---|---|
+| `temperature` | °C |
+| `humidity` | % |
+| `pressure` | hPa, at the station |
+| `sea_level_pressure` | hPa, adjusted with `HEIGHT_ABOVE_SEA_LEVEL_M` |
+
+Returns `503` with `{"error": "No readings yet"}` until the first reading after boot, which waits for the first NTP sync.
+
+### GET /api/status
+Station diagnostics.
+```
+{
+  "hostname": "Pico-Weather",
+  "ip": "192.168.1.50",
+  "rssi": -61,
+  "uptime_seconds": 86400,
+  "time_synced": true,
+  "free_memory": 312000,
+  "cached_entries": 0,
+  "firmware": "1.27.0"
+}
+```
+`rssi` is the Wi-Fi signal in dBm. `cached_entries` is the number of readings waiting in the upload retry cache. `rssi` and `cached_entries` are `null` if they can't be read.
+
+## Home Assistant
+Home Assistant polls `/api/readings` with the [RESTful integration](https://www.home-assistant.io/integrations/rest/). Give the station a DHCP reservation so its address doesn't change. If there is a firewall between them, allow Home Assistant to the station on TCP `WEB_SERVER_PORT`.
+
+Add to `configuration.yaml`, replacing the address:
+```yaml
+rest:
+  - resource: http://192.168.1.50/api/readings
+    scan_interval: 30
+    sensor:
+      - name: "Weather station temperature"
+        unique_id: pico_weather_temperature
+        value_template: "{{ value_json.readings.temperature }}"
+        availability: "{{ value_json.age_seconds < 300 }}"
+        unit_of_measurement: "°C"
+        device_class: temperature
+        state_class: measurement
+      - name: "Weather station humidity"
+        unique_id: pico_weather_humidity
+        value_template: "{{ value_json.readings.humidity }}"
+        availability: "{{ value_json.age_seconds < 300 }}"
+        unit_of_measurement: "%"
+        device_class: humidity
+        state_class: measurement
+      - name: "Weather station pressure"
+        unique_id: pico_weather_sea_level_pressure
+        value_template: "{{ value_json.readings.sea_level_pressure }}"
+        availability: "{{ value_json.age_seconds < 300 }}"
+        unit_of_measurement: "hPa"
+        device_class: atmospheric_pressure
+        state_class: measurement
+```
+The sensors are unavailable when the station can't be reached, before its first reading, or when the last reading is more than 5 minutes old. The same pattern works for `/api/status` if you want the diagnostics in Home Assistant.
 
 ## HTTPS
 Destinations use plain http by default. MicroPython has no built-in list of trusted certificate authorities, so for an https URL you supply the root CA certificate that the server's certificate chains to. That is the CA, not the server's own certificate, so it keeps working when the server renews its certificate.

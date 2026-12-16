@@ -14,6 +14,8 @@ class WeatherData:
     """
     def __init__(self) -> None:
         self.weather_data_payloads = []
+        self.latest_timestamp = None
+        self.latest_readings = {}
         self.log = uLogger("WeatherData")
         self.log.info("Init Weather Data")
         self.data_ready = Event()
@@ -110,6 +112,17 @@ class WeatherData:
 
         return "".join(lines)
 
+    def cached_entry_count(self) -> int:
+        """
+        Return the number of readings waiting in the upload retry cache.
+        """
+        count = 0
+        with open(self.cache_file, "r") as cache:
+            for line in cache:
+                if line.strip():
+                    count += 1
+        return count
+
     async def async_cached_data_manager(self) -> None:
         """
         Look for cached data and regularly retry upload.
@@ -203,8 +216,11 @@ class WeatherData:
         self.log.info(f"Adding readings: {data}")
         if gmtime()[0] < 2022:
             raise ValueError("Invalid timestamp")
+        timestamp = time()
+        self.latest_timestamp = timestamp
+        self.latest_readings.update(data)
         for destination in DESTINATIONS:
-            readings = {"destination": destination, "data": {"timestamp": time(), "readings": data}}
+            readings = {"destination": destination, "data": {"timestamp": timestamp, "readings": data}}
             self.log.info(f"Readings added to upload queue as payload for destination: {readings}")
             self.weather_data_payloads.append(readings)
         self.data_ready.set()

@@ -2,10 +2,11 @@ from lib.ulogging import uLogger
 from lib.bme280 import BME280
 from lib.networking import WirelessNetwork
 from asyncio import create_task, get_event_loop, Event, sleep
-from time import gmtime
+from time import gmtime, time, ticks_ms
 from machine import WDT
 from lib.weather_data import WeatherData
-from config import BME280_POLL_FREQUENCY, WATCHDOG_ENABLED, WATCHDOG_TIMEOUT_MS
+from lib.web_server import WebServer
+from config import BME280_POLL_FREQUENCY, WATCHDOG_ENABLED, WATCHDOG_TIMEOUT_MS, WEB_SERVER_ENABLED
 
 class WeatherStation:
     """
@@ -19,6 +20,8 @@ class WeatherStation:
         self.time_synced = Event()
         self.wifi.set_ntp_sync_callback(self.on_time_sync)
         self.weather_data = WeatherData()
+        self.boot_time = None
+        self.web_server = WebServer(self) if WEB_SERVER_ENABLED else None
         self.loop = get_event_loop()
 
     def startup(self) -> None:
@@ -30,12 +33,24 @@ class WeatherStation:
             create_task(self.async_feed_watchdog())
         self.wifi.startup()
         self.weather_data.startup()
+        if self.web_server:
+            create_task(self.web_server.async_serve())
         create_task(self.async_start_sensor_polls())
         
         self.loop.run_forever()
 
     def on_time_sync(self, timestamp: tuple) -> None:
+        if self.boot_time is None:
+            self.boot_time = time() - ticks_ms() // 1000
         self.time_synced.set()
+
+    def uptime_seconds(self) -> int:
+        """
+        Seconds since boot. Uses ticks_ms until the first time sync, as it wraps after ~12 days.
+        """
+        if self.boot_time is None:
+            return ticks_ms() // 1000
+        return time() - self.boot_time
 
     async def async_start_sensor_polls(self) -> None:
         """
