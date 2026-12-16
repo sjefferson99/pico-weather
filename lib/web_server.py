@@ -18,8 +18,10 @@ class WebServer:
         self.app = Microdot()
         self.app.get("/api/readings")(self.readings)
         self.app.get("/api/status")(self.status)
+        self.app.errorhandler(400)(self.bad_request)
         self.app.errorhandler(404)(self.not_found)
         self.app.errorhandler(405)(self.method_not_allowed)
+        self.app.errorhandler(413)(self.payload_too_large)
         self.app.errorhandler(500)(self.server_error)
 
     async def async_serve(self) -> None:
@@ -66,11 +68,17 @@ class WebServer:
             "firmware": ".".join(str(part) for part in implementation.version[:3]),
         }
 
+    def bad_request(self, request) -> tuple:
+        return {"error": "Bad request"}, 400
+
     def not_found(self, request) -> tuple:
         return {"error": "Not found"}, 404
 
     def method_not_allowed(self, request) -> tuple:
         return {"error": "Method not allowed"}, 405
+
+    def payload_too_large(self, request) -> tuple:
+        return {"error": "Payload too large"}, 413
 
     def server_error(self, request) -> tuple:
         return {"error": "Internal server error"}, 500

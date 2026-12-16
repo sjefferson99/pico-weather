@@ -38,7 +38,7 @@ A small HTTP server on the station serves the latest readings and status as JSON
 
 The station holds only the most recent value of each reading, overwritten on every sensor poll. Nothing is queued for the client. Poll at about half the sensor interval (`BME280_POLL_FREQUENCY`) to see every reading. Use a destination such as InfluxDB for a complete history.
 
-All responses are JSON. Errors return `{"error": "<message>"}` with status `404` for an unknown path, `405` for a method other than GET and `500` for a server fault.
+All responses are JSON. Errors return `{"error": "<message>"}` with status `400` for a malformed request, `404` for an unknown path, `405` for a method other than GET, `413` for a request body over 16 KB and `500` for a server fault.
 
 ### GET /api/readings
 The latest value of each reading. `timestamp` is when the last reading arrived, in Unix seconds (UTC), and `age_seconds` is how long ago that was.
