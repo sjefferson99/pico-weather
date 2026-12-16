@@ -23,7 +23,17 @@ CACHE_MAX_ENTRIES = 300
 
 ## NTP - Minimum sync interval is 60 seconds to avoid NTP server blacklisting
 NTP_HOST = "uk.pool.ntp.org"
-NTP_SYNC_INTERVAL_SECONDS = 86400
+NTP_SYNC_INTERVAL_SECONDS = 3600
+# Used if DNS fails, or if the previous boot reset during the DNS lookup. None to disable
+NTP_FALLBACK_IP = "162.159.200.123"
+# Wait after DHCP before the first NTP DNS lookup, which blocks
+NETWORK_SETTLE_SECONDS = 10
+# After a reset during a DNS lookup, use only the fallback IP for this long before trying DNS again
+NTP_DNS_RETRY_SECONDS = 3600
+
+## Watchdog - resets the board if the event loop stalls. Disable while developing, as it also resets after Ctrl-C to the REPL
+WATCHDOG_ENABLED = True
+WATCHDOG_TIMEOUT_MS = 8000
 
 ## I2C - GP0/GP1 are on I2C bus 0
 I2C_ID = 0

@@ -1,4 +1,4 @@
-from utime import ticks_ms, ticks_diff, gmtime, time
+from utime import ticks_ms, ticks_diff, gmtime, time, sleep_ms
 from math import ceil
 import rp2
 import network
@@ -11,6 +11,9 @@ from machine import RTC
 from socket import socket, AF_INET, SOCK_DGRAM, getaddrinfo
 import struct
 import gc
+from os import remove
+
+DNS_PENDING_FILE = "/ntp_dns_pending"
 
 class WirelessNetwork:
 
@@ -58,6 +61,11 @@ class WirelessNetwork:
         self.ntp_server_index = 0
         self.ntp_address = None
         self.last_network_state = None
+        self.network_ready_ticks = ticks_ms()
+        self.network_settle_ms = getattr(config, "NETWORK_SETTLE_SECONDS", 10) * 1000
+        self.ntp_fallback_ip = getattr(config, "NTP_FALLBACK_IP", None)
+        self.dns_retry_ms = getattr(config, "NTP_DNS_RETRY_SECONDS", 3600) * 1000
+        self.dns_disabled_ticks = None
         
         if config.NTP_SYNC_INTERVAL_SECONDS < 60:
             self.log.warn("NTP sync interval too low, setting to minimum of 60 seconds")
@@ -66,7 +74,40 @@ class WirelessNetwork:
             self.NTP_SYNC_INTERVAL_SECONDS = config.NTP_SYNC_INTERVAL_SECONDS
 
         self.configure_wifi()
-        self.refresh_ntp_servers()
+        if self.dns_lookup_was_interrupted():
+            self.log.warn(f"Previous NTP DNS lookup did not complete, skipping DNS for {self.dns_retry_ms // 1000}s")
+            self.set_dns_pending(False)
+            self.dns_disabled_ticks = ticks_ms()
+            self.use_fallback_ntp_server()
+
+    def dns_lookup_was_interrupted(self) -> bool:
+        try:
+            with open(DNS_PENDING_FILE, "r"):
+                return True
+        except OSError:
+            return False
+
+    def set_dns_pending(self, pending: bool) -> None:
+        """
+        Mark a blocking DNS lookup in flash, so a watchdog reset during it is detected on boot.
+        """
+        try:
+            if pending:
+                with open(DNS_PENDING_FILE, "w") as f:
+                    f.write(self.ntp_host)
+            else:
+                remove(DNS_PENDING_FILE)
+        except OSError:
+            pass
+
+    def use_fallback_ntp_server(self) -> bool:
+        if not self.ntp_fallback_ip:
+            return False
+        self.log.warn(f"Using fallback NTP server {self.ntp_fallback_ip}")
+        self.ntp_servers = [self.ntp_fallback_ip]
+        self.ntp_server_index = 0
+        self.ntp_address = (self.ntp_fallback_ip, self.ntp_port)
+        return True
 
     def refresh_ntp_servers(self) -> bool:
         """
@@ -79,6 +120,14 @@ class WirelessNetwork:
             self.log.warn("NTP DNS refresh skipped: network lacks DHCP IP/DNS configuration")
             return False
 
+        if self.dns_disabled_ticks is not None:
+            if ticks_diff(ticks_ms(), self.dns_disabled_ticks) < self.dns_retry_ms:
+                self.log.warn("NTP DNS refresh skipped: previous boot reset during lookup")
+                return False
+            self.log.info("Re-enabling NTP DNS lookups")
+            self.dns_disabled_ticks = None
+
+        self.set_dns_pending(True)
         try:
             addrinfo = getaddrinfo(self.ntp_host, self.ntp_port, AF_INET, SOCK_DGRAM)
             resolved_servers = []
@@ -87,21 +136,24 @@ class WirelessNetwork:
                 if ip_address not in resolved_servers:
                     resolved_servers.append(ip_address)
 
-            if not resolved_servers:
-                self.log.error(f"NTP DNS lookup returned no IPv4 addresses for {self.ntp_host}")
-                return False
+            if resolved_servers:
+                self.ntp_servers = resolved_servers
+                self.ntp_server_index = 0
+                self.ntp_address = (self.ntp_servers[0], self.ntp_port)
+                self.log.info(f"Resolved NTP host {self.ntp_host} to {self.ntp_servers}")
+                return True
 
-            self.ntp_servers = resolved_servers
-            self.ntp_server_index = 0
-            self.ntp_address = (self.ntp_servers[0], self.ntp_port)
-            self.log.info(f"Resolved NTP host {self.ntp_host} to {self.ntp_servers}")
-            return True
+            self.log.error(f"NTP DNS lookup returned no IPv4 addresses for {self.ntp_host}")
         except Exception as e:
             self.log.error(f"NTP DNS lookup failed for {self.ntp_host}: {e}")
-            return False
+        finally:
+            self.set_dns_pending(False)
+
+        return self.use_fallback_ntp_server()
 
     def configure_wifi(self) -> None:
         self.wlan = network.WLAN(network.STA_IF)
+        self.power_cycle_wifi_chip()
         self.wlan.active(True)
         self.wlan.config(pm=self.disable_power_management)
         self.mac = self.get_mac_address()
@@ -109,6 +161,18 @@ class WirelessNetwork:
         self.hostname = self.determine_hostname()
         network.hostname(self.hostname)
     
+    def power_cycle_wifi_chip(self) -> None:
+        """
+        A machine or watchdog reset doesn't always reset the CYW43 chip, so power it down on boot.
+        """
+        try:
+            self.wlan.deinit()
+            sleep_ms(500)
+            self.wlan = network.WLAN(network.STA_IF)
+            self.log.info("WiFi chip power cycled")
+        except Exception as e:
+            self.log.warn(f"Unable to power cycle WiFi chip: {e}")
+
     def set_ntp_sync_callback(self, callback) -> None:
         """
         Set a callback function to be called when an NTP sync occurs.
@@ -235,8 +299,6 @@ class WirelessNetwork:
 
         elapsed_ms = ticks_diff(ticks_ms(), start_ms)
         self.generate_connection_info(elapsed_ms)
-        if not self.ntp_servers:
-            self.refresh_ntp_servers()
 
     def get_status(self) -> int:
         return self.wlan.status()
@@ -316,6 +378,7 @@ class WirelessNetwork:
                 self.last_network_state = network_state
                 status_desc = self.status_names.get(status, "Unknown status")
                 if status == self.CYW43_LINK_UP and config_valid:
+                    self.network_ready_ticks = ticks_ms()
                     self.generate_connection_info()
                     self.log.info("WiFi connected with valid DHCP configuration")
                     self.log.info(f"WiFi status transition: {status} ({status_desc})")
@@ -328,6 +391,9 @@ class WirelessNetwork:
                     create_task(self.check_network_access())
                 else:
                     self.log.info("Network access check already in progress")
+
+            elif ticks_diff(ticks_ms(), self.network_ready_ticks) < self.network_settle_ms:
+                self.log.info("Waiting for network to settle before NTP sync")
 
             elif self.check_ntp_sync_needed():
                 if not self.ntp_sync_in_progress:
