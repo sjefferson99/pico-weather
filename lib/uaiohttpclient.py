@@ -3,9 +3,14 @@ import asyncio
 class ClientResponse:
     def __init__(self, reader):
         self.content = reader
+        self.status = 0
+        self.headers = []
 
     async def read(self, sz=-1):
         return await self.content.read(sz)
+
+    async def aclose(self):
+        await self.content.aclose()
 
     def __repr__(self):
         return "<ClientResponse %d %s>" % (self.status, self.headers)
@@ -13,7 +18,7 @@ class ClientResponse:
 
 class ChunkedClientResponse(ClientResponse):
     def __init__(self, reader):
-        self.content = reader
+        super().__init__(reader)
         self.chunk_size = 0
 
     async def read(self, sz=4 * 1024 * 1024):
@@ -70,7 +75,11 @@ async def request_raw(method, url, headers=None, data: str = ""):
         headers_string,
         data
     )
-    await writer.awrite(query.encode("latin-1"))
+    try:
+        await writer.awrite(query.encode("latin-1"))
+    except Exception:
+        await writer.aclose()  # type: ignore[attr-defined]
+        raise
     return reader
 
 
@@ -79,24 +88,28 @@ async def request(method, url, headers=None, data: str = ""):
     while redir_cnt < 2:
         reader = await request_raw(method, url, headers, data)
         headers = []
-        sline = await reader.readline()
-        sline = sline.split(None, 2)
-        status = int(sline[1])
-        chunked = False
-        while True:
-            line = await reader.readline()
-            if not line or line == b"\r\n":
-                break
-            headers.append(line)
-            if line.startswith(b"Transfer-Encoding:"):
-                if b"chunked" in line:
-                    chunked = True
-            elif line.startswith(b"Location:"):
-                url = line.rstrip().split(None, 1)[1].decode("latin-1")
+        try:
+            sline = await reader.readline()
+            sline = sline.split(None, 2)
+            status = int(sline[1])
+            chunked = False
+            while True:
+                line = await reader.readline()
+                if not line or line == b"\r\n":
+                    break
+                headers.append(line)
+                if line.startswith(b"Transfer-Encoding:"):
+                    if b"chunked" in line:
+                        chunked = True
+                elif line.startswith(b"Location:"):
+                    url = line.rstrip().split(None, 1)[1].decode("latin-1")
+        except Exception:
+            await reader.aclose()  # type: ignore[attr-defined]
+            raise
 
         if 301 <= status <= 303:
             redir_cnt += 1
-            await reader.aclose()
+            await reader.aclose()  # type: ignore[attr-defined]
             continue
         break
 

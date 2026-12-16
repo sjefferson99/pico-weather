@@ -16,6 +16,7 @@ class AsyncRequest:
 
         self.log.info(f"Calling URL: {url}, with method: {method}")
 
+        request = None
         try:
             request = await httpclient.request(method, url, headers=headers, data=data)
             self.log.info(f"Request: {request}")
@@ -35,4 +36,6 @@ class AsyncRequest:
             self.log.error(f"Failed to make HTTP request successfully: {url}. Exception: {e}")
             raise
         finally:
+            if request:
+                await request.aclose()
             gc.collect()
