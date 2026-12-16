@@ -33,6 +33,21 @@ I also wanted something slightly different in that I was willing to power the un
 ### Firmware
 Runs on standard MicroPython firmware for the Pico W or Pico 2 W: [MicroPython downloads](https://micropython.org/download/)
 
+## Wiring
+### BME280
+I2C bus 0: SDA to GP0 (pin 1), SCL to GP1 (pin 2), plus 3V3(OUT) (pin 36) and GND. Set `I2C_PINS` and `BME280_ADDRESS` in `config.py`.
+
+### Wind and rain sensors
+The wind and rain sensors plug into two RJ11 (6P4C) sockets with free wire ends, soldered to the Pico as below. The anemometer plugs into the wind vane, and the vane's cable carries both. The connections follow the [Pimoroni Enviro Weather schematic](https://cdn.shopify.com/s/files/1/0174/1800/files/enviro_weather_schematic.pdf), with one change: the rain return goes to GND, not 3V3.
+
+![RJ11 sensor wiring](docs/images/wiring.svg)
+
+- **Wind vane** (outer pair, contacts 2 and 5): a resistance that changes with direction. R1 (10k, from 3V3(OUT) to the ADC pin) makes a voltage divider, which the direction table in the code assumes. Use AGND for its return.
+- **Anemometer** (inner pair, contacts 3 and 4): a reed switch that closes as the cups turn. Uses the internal pull-up.
+- **Rain gauge** (inner pair, contacts 3 and 4): a reed switch that closes on each bucket tip. Enviro wired it to 3V3 with a pull-down, but the RP2350's internal pull-down is unreliable (erratum E9), so wire it to GND and use the internal pull-up.
+- Wire colours vary between cables. Find each pair with a meter: the vane pair reads a resistance, and the switch pairs show continuity briefly as the cups turn or the bucket tips. None of them has a polarity.
+- The GP pins are set in `config.py`, so wire to any free pins and update them. The ADC is only on GP26-28. Avoid GP0/1 (I2C) and GP23-25 and GP29, which the Pico W uses.
+
 ## HTTP API
 A small HTTP server on the station serves the latest readings and status as JSON, for Home Assistant or anything else on the LAN to poll. It is plain http with no authentication, so keep the station on a trusted network or VLAN. Enable it and set the port with `WEB_SERVER_ENABLED` and `WEB_SERVER_PORT` in `config.py`.
 

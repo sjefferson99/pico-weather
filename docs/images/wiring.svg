@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="640" viewBox="0 0 960 640" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14">
+  <rect width="960" height="640" fill="#ffffff"/>
+  <text x="40" y="40" font-size="20" font-weight="600" fill="#222">Pico Weather: RJ11 sensor wiring</text>
+
+  <!-- RJ11 port B: wind -->
+  <text x="40" y="76" font-weight="600" fill="#222">RJ11 B: wind (vane cable)</text>
+  <rect x="40" y="88" width="230" height="200" rx="6" fill="#f6f6f6" stroke="#555"/>
+  <g fill="#222">
+    <text x="56" y="114" fill="#999">1   not used</text>
+    <text x="56" y="144">2   vane</text>
+    <text x="56" y="174">3   anemometer</text>
+    <text x="56" y="204">4   anemometer return</text>
+    <text x="56" y="234">5   vane return</text>
+    <text x="56" y="264" fill="#999">6   not used</text>
+  </g>
+
+  <!-- RJ11 port A: rain -->
+  <text x="40" y="356" font-weight="600" fill="#222">RJ11 A: rain gauge</text>
+  <rect x="40" y="368" width="230" height="200" rx="6" fill="#f6f6f6" stroke="#555"/>
+  <g fill="#222">
+    <text x="56" y="394" fill="#999">1   not used</text>
+    <text x="56" y="424" fill="#999">2   not used</text>
+    <text x="56" y="454">3   rain return</text>
+    <text x="56" y="484">4   rain</text>
+    <text x="56" y="514" fill="#999">5   not used</text>
+    <text x="56" y="544" fill="#999">6   not used</text>
+  </g>
+
+  <!-- Pico -->
+  <text x="690" y="76" font-weight="600" fill="#222">Pico 2 W (physical pin)</text>
+  <rect x="690" y="88" width="230" height="480" rx="6" fill="#eef5ee" stroke="#3a7a3a"/>
+  <g fill="#222">
+    <text x="710" y="114">36  3V3(OUT)</text>
+    <text x="710" y="144">31  GP26 / ADC0</text>
+    <text x="710" y="174">12  GP9</text>
+    <text x="710" y="204">13  GND</text>
+    <text x="710" y="234">33  AGND</text>
+    <text x="710" y="454">18  GND</text>
+    <text x="710" y="484">14  GP10</text>
+  </g>
+  <g fill="#666" font-size="12">
+    <text x="710" y="300">GP pins are the config.py</text>
+    <text x="710" y="318">defaults: WIND_SPEED_PIN,</text>
+    <text x="710" y="336">WIND_DIRECTION_PIN (GP26-28</text>
+    <text x="710" y="354">only) and the rain pin.</text>
+    <text x="710" y="384">Inputs use the internal</text>
+    <text x="710" y="402">pull-up: no resistor needed</text>
+    <text x="710" y="420">on GP9 or GP10.</text>
+  </g>
+
+  <!-- wires -->
+  <g fill="none" stroke-width="2.5">
+    <path d="M270 140 H690" stroke="#1f6fd1"/>
+    <path d="M270 170 H690" stroke="#e07b00"/>
+    <path d="M270 200 H690" stroke="#222"/>
+    <path d="M270 230 H690" stroke="#222"/>
+    <path d="M270 450 H690" stroke="#222"/>
+    <path d="M270 480 H690" stroke="#0f8f80"/>
+    <!-- 3V3 to R1 to the vane line -->
+    <path d="M690 110 H640 V114" stroke="#c62828"/>
+    <path d="M640 132 V140" stroke="#1f6fd1"/>
+  </g>
+  <!-- R1 -->
+  <rect x="632" y="114" width="16" height="18" fill="#fff" stroke="#222" stroke-width="2"/>
+  <text x="580" y="128" font-weight="600" fill="#222">R1 10k</text>
+  <circle cx="640" cy="140" r="4" fill="#1f6fd1"/>
+  <g fill="#222" font-size="12">
+    <circle cx="270" cy="140" r="4"/><circle cx="270" cy="170" r="4"/><circle cx="270" cy="200" r="4"/><circle cx="270" cy="230" r="4"/>
+    <circle cx="270" cy="450" r="4"/><circle cx="270" cy="480" r="4"/>
+    <circle cx="690" cy="110" r="4"/><circle cx="690" cy="140" r="4"/><circle cx="690" cy="170" r="4"/><circle cx="690" cy="200" r="4"/><circle cx="690" cy="230" r="4"/>
+    <circle cx="690" cy="450" r="4"/><circle cx="690" cy="480" r="4"/>
+  </g>
+
+  <!-- wire labels -->
+  <g font-size="12">
+    <text x="300" y="134" fill="#1f6fd1">vane: resistance changes with direction</text>
+    <text x="300" y="164" fill="#e07b00">anemometer: switch closes as the cups turn</text>
+    <text x="300" y="194" fill="#222">anemometer return</text>
+    <text x="300" y="224" fill="#222">vane return (analog ground)</text>
+    <text x="300" y="444" fill="#222">rain return: to GND, not 3V3 as on Enviro</text>
+    <text x="300" y="474" fill="#0f8f80">rain: switch closes on each bucket tip</text>
+  </g>
+
+  <!-- notes -->
+  <g fill="#444" font-size="13">
+    <text x="40" y="598">RJ11 contacts numbered 1-6; a 6P4C cable uses 2-5. Wire colours vary, so find each pair with a meter.</text>
+    <text x="40" y="620">The switches and vane have no polarity: either wire of a pair can go to the GPIO. R1 is the only extra component.</text>
+  </g>
+</svg>
