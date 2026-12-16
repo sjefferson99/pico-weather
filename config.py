@@ -61,6 +61,12 @@ HEIGHT_ABOVE_SEA_LEVEL_M = 0
 BME280_ADDRESS = 0x76
 BME280_POLL_FREQUENCY = 60
 
+## Wind - pins follow the RJ11 wiring
+# Anemometer reed switch to GND, using the internal pull-up
+WIND_SPEED_PIN = 9
+# The pin is sampled every 1 ms; a change counts once it has read the same this many times in a row
+WIND_DEBOUNCE_MS = 3
+
 ## Web server - HTTP API for Home Assistant to poll, see README
 WEB_SERVER_ENABLED = True
 WEB_SERVER_PORT = 80
