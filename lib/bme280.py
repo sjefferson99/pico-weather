@@ -3,8 +3,9 @@ from lib.drivers.bme280 import BME280Driver
 from config import I2C_ID, I2C_PINS, BME280_ADDRESS, HEIGHT_ABOVE_SEA_LEVEL_M
 from lib.ulogging import uLogger
 from lib.weather_data import WeatherData
-from asyncio import sleep
+from time import ticks_ms
 from lib.helpers import get_sea_level_pressure
+from lib.utils import async_sleep_until_next
 
 class BME280:
     
@@ -34,8 +35,9 @@ class BME280:
     
     async def async_poll_readings(self, weather_data: WeatherData, poll_frequency_s: int) -> None:
         """
-        Async polling of BME280 sensor at a set frequency, returns readings to weather_data object passed.
+        Async polling of BME280 sensor at a set frequency, on a fixed schedule, returns readings to weather_data object passed.
         """
+        deadline = ticks_ms()
         while True:
             try:
                 readings = await self.async_get_readings()
@@ -43,4 +45,4 @@ class BME280:
                 weather_data.add_readings(readings)
             except Exception as e:
                 self.logger.error(f"Failed to add reading to weather data: {e}")
-            await sleep(poll_frequency_s)
+            deadline = await async_sleep_until_next(deadline, poll_frequency_s * 1000)

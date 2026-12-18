@@ -1,8 +1,19 @@
-from time import sleep
+from time import sleep, ticks_ms, ticks_add, ticks_diff
 from machine import Pin
 import asyncio
 from lib.ulogging import uLogger
 from os import listdir, mkdir
+
+async def async_sleep_until_next(deadline, period_ms: int):
+    """
+    Sleep until one period after deadline and return the new deadline, so a late wake-up doesn't delay the following ones.
+    If more than a whole period has been missed, the schedule restarts from now rather than running the missed periods back to back.
+    """
+    deadline = ticks_add(deadline, period_ms)
+    if ticks_diff(deadline, ticks_ms()) < 0:
+        deadline = ticks_add(ticks_ms(), period_ms)
+    await asyncio.sleep_ms(ticks_diff(deadline, ticks_ms()))
+    return deadline
 
 def check_and_create_folder(logger: uLogger, path: str, folder: str) -> bool:
     """
