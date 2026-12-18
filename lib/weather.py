@@ -2,10 +2,10 @@ from lib.ulogging import uLogger
 from lib.bme280 import BME280
 from lib.networking import WirelessNetwork
 from asyncio import create_task, get_event_loop, Event, sleep
-from time import gmtime, time, ticks_ms
+from time import gmtime, time, ticks_ms, ticks_diff
 from machine import WDT
 from lib.weather_data import WeatherData
-from config import BME280_POLL_FREQUENCY, WATCHDOG_ENABLED, WATCHDOG_TIMEOUT_MS, WEB_SERVER_ENABLED
+from config import BME280_POLL_FREQUENCY, WATCHDOG_ENABLED, WATCHDOG_TIMEOUT_MS, WEB_SERVER_ENABLED, WIND_ENABLED, WIND_REPORT_SECONDS
 
 class WeatherStation:
     """
@@ -15,10 +15,15 @@ class WeatherStation:
         self.log = uLogger("WeatherStation")
         self.log.info("Init Weather Station")
         self.bme280 = BME280()
+        self.wind = None
+        if WIND_ENABLED:
+            from lib.wind import Wind
+            self.wind = Wind()
         self.wifi = WirelessNetwork()
         self.time_synced = Event()
         self.wifi.set_ntp_sync_callback(self.on_time_sync)
         self.weather_data = WeatherData()
+        self.boot_ticks = ticks_ms()
         self.boot_time = None
         self.web_server = None
         if WEB_SERVER_ENABLED:
@@ -35,23 +40,25 @@ class WeatherStation:
             create_task(self.async_feed_watchdog())
         self.wifi.startup()
         self.weather_data.startup()
+        if self.wind:
+            self.wind.startup()
         if self.web_server:
             create_task(self.web_server.async_serve())
         create_task(self.async_start_sensor_polls())
         
         self.loop.run_forever()
 
-    def on_time_sync(self, timestamp: tuple) -> None:
+    def on_time_sync(self, _timestamp: tuple) -> None:
         if self.boot_time is None:
-            self.boot_time = time() - ticks_ms() // 1000
+            self.boot_time = time() - ticks_diff(ticks_ms(), self.boot_ticks) // 1000
         self.time_synced.set()
 
     def uptime_seconds(self) -> int:
         """
-        Seconds since boot. Uses ticks_ms until the first time sync, as it wraps after ~12 days.
+        Seconds since the station started. Uses ticks_ms until the first time sync, as ticks_diff is only valid for ~6 days.
         """
         if self.boot_time is None:
-            return ticks_ms() // 1000
+            return ticks_diff(ticks_ms(), self.boot_ticks) // 1000
         return time() - self.boot_time
 
     async def async_start_sensor_polls(self) -> None:
@@ -62,6 +69,8 @@ class WeatherStation:
             self.log.info("Waiting for time sync before polling sensors")
             await self.time_synced.wait()
         create_task(self.bme280.async_poll_readings(self.weather_data, BME280_POLL_FREQUENCY))
+        if self.wind:
+            create_task(self.wind.async_report_readings(self.weather_data, WIND_REPORT_SECONDS))
 
     async def async_feed_watchdog(self) -> None:
         """

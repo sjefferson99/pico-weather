@@ -62,10 +62,15 @@ BME280_ADDRESS = 0x76
 BME280_POLL_FREQUENCY = 60
 
 ## Wind - pins follow the RJ11 wiring
+WIND_ENABLED = True
 # Anemometer reed switch to GND, using the internal pull-up
 WIND_SPEED_PIN = 9
 # The pin is sampled every 1 ms; a change counts once it has read the same this many times in a row
 WIND_DEBOUNCE_MS = 3
+# m/s per closure per second. 0.959 is from Enviro; the datasheet gives 0.667. Check against a reference anemometer
+WIND_MS_PER_HZ = 0.959
+# Mean speed and highest 3 s gust are reported over this period
+WIND_REPORT_SECONDS = 60
 
 ## Web server - HTTP API for Home Assistant to poll, see README
 WEB_SERVER_ENABLED = True
